@@ -65,7 +65,7 @@ class ClipProvider : ContentProvider() {
     override fun update(uri: Uri, values: ContentValues?, selection: String?, args: Array<out String>?) = 0
     override fun delete(uri: Uri, selection: String?, args: Array<out String>?) = 0
 
-    private fun resolver(): ContentResolver = requireContext().contentResolver
+    private fun resolver(): ContentResolver = checkNotNull(context).contentResolver
 
     private fun source(uri: Uri): Uri {
         val id = uri.pathSegments.firstOrNull()?.toLongOrNull() ?: throw FileNotFoundException(uri.toString())

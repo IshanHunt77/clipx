@@ -11,6 +11,7 @@ import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.graphics.Bitmap
 import android.net.Uri
+import android.os.Build
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
@@ -43,11 +44,14 @@ class DownloadService : Service() {
     override fun onCreate() {
         super.onCreate()
         notifications.createNotificationChannel(
-            NotificationChannel(PROGRESS, "Download progress", NotificationManager.IMPORTANCE_LOW)
+            // Silent, but not low priority: some phones hide low-priority notifications, and Cancel with them.
+            NotificationChannel(PROGRESS, "Download progress", NotificationManager.IMPORTANCE_DEFAULT)
+                .apply { setSound(null, null) }
         )
         notifications.createNotificationChannel(
             NotificationChannel(RESULT, "Finished downloads", NotificationManager.IMPORTANCE_DEFAULT)
         )
+        notifications.deleteNotificationChannel("progress") // the low-priority one used up to 1.0.2
         worker.execute { workDir().deleteRecursively() } // leftovers from an interrupted run
     }
 
@@ -68,6 +72,9 @@ class DownloadService : Service() {
         val job = Job(nextId++, url)
         jobs[job.id] = job
         if (jobs.size == 1) {
+            // Some phones fold two notifications from one app together, which buries Cancel.
+            notifications.cancel(SAVED, 0)
+            notifications.cancel(RESULT, 0)
             startForeground(FOREGROUND_ID, progress(job, "Starting…", -1), ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
         }
         worker.execute { run(job) }
@@ -189,26 +196,31 @@ class DownloadService : Service() {
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .addAction(Notification.Action.Builder(null, "Cancel", cancel).build())
+            .apply {
+                if (Build.VERSION.SDK_INT >= 31) setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE)
+            }
             .build()
     }
 
     private fun finished(job: Job, saved: List<Clip>) {
         val first = saved.firstOrNull() ?: throw IllegalStateException("The saved video is missing from the gallery")
-        val title = if (saved.size == 1) "Saved ${first.who}’s video" else "Saved ${saved.size} videos from ${first.who}"
-        val text = if (saved.size == 1) "${first.length} · Tap to watch" else "Tap to see them"
+        val title = first.who
+        val text = if (saved.size == 1) "Video saved · ${first.length}" else "${saved.size} videos saved"
         val thumbnail = runCatching { contentResolver.loadThumbnail(first.uri, Size(800, 800), null) }.getOrNull()
         val app = Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
         // One video opens straight in the player, with the app behind it for Back.
         val open = if (saved.size == 1) arrayOf(app, PlayerActivity.intent(this, first)) else arrayOf(app)
-        result(job, title, text, *open, picture = thumbnail)
+        result(job, SAVED, title, text, *open, picture = thumbnail)
     }
 
     private fun failed(job: Job, reason: String) {
         main.post { Downloads.update(Downloads.Status(reason)) }
-        result(job, "Couldn't save ${job.what}", reason, Intent(Intent.ACTION_VIEW, Uri.parse(job.url)))
+        result(job, RESULT, "Couldn't save ${job.what}", reason, Intent(Intent.ACTION_VIEW, Uri.parse(job.url)))
     }
 
-    private fun result(job: Job, title: String, text: String, vararg open: Intent, picture: Bitmap? = null) {
+    private fun result(
+        job: Job, tag: String, title: String, text: String, vararg open: Intent, picture: Bitmap? = null
+    ) {
         val notification = Notification.Builder(this, RESULT)
             .setSmallIcon(R.drawable.ic_download)
             .setColor(getColor(R.color.brand))
@@ -220,7 +232,8 @@ class DownloadService : Service() {
             notification.setLargeIcon(picture)
             notification.style = Notification.BigPictureStyle().bigPicture(picture).bigLargeIcon(null as Bitmap?)
         }
-        notifications.notify("result", job.id, notification.build())
+        // Only the newest of each stays; Recent has the rest.
+        notifications.notify(tag, 0, notification.build())
         // Without notification permission, a toast is the only feedback available.
         if (!notifications.areNotificationsEnabled()) {
             main.post { Toast.makeText(this, "$title. $text", Toast.LENGTH_LONG).show() }
@@ -231,8 +244,9 @@ class DownloadService : Service() {
 
     companion object {
         private const val TAG = "clipX"
-        private const val PROGRESS = "progress"
+        private const val PROGRESS = "progress_visible"
         private const val RESULT = "result"
+        private const val SAVED = "saved"
         private const val FOREGROUND_ID = 1
         private const val CANCEL = "cancel"
         private const val EXTRA_URL = "url"

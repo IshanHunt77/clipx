@@ -39,7 +39,7 @@ jobs:
           CLIPX_KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
         run: |
           echo "$KEYSTORE_BASE64" | base64 -d > "$CLIPX_KEYSTORE"
-          ./gradlew --console=plain :app:testDebugUnitTest :app:assembleRelease
+          ./gradlew --console=plain :app:testDebugUnitTest :app:lintDebug :app:assembleRelease
       - name: Check signature and publish
         env:
           GH_TOKEN: ${{ github.token }}
