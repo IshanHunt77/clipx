@@ -1,0 +1,244 @@
+package com.clipsave.app
+
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.app.Service
+import android.content.Context
+import android.content.Intent
+import android.content.pm.ServiceInfo
+import android.net.Uri
+import android.os.Handler
+import android.os.IBinder
+import android.os.Looper
+import android.util.Log
+import android.widget.Toast
+import com.yausername.youtubedl_android.YoutubeDL
+import com.yausername.youtubedl_android.YoutubeDLRequest
+import java.io.File
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
+
+/** Downloads links one at a time in the background, showing progress in a notification. */
+class DownloadService : Service() {
+    private class Job(val id: Int, val url: String) {
+        @Volatile var cancelled = false
+        val processId get() = "job-$id"
+    }
+
+    private val worker = Executors.newSingleThreadExecutor()
+    private val main = Handler(Looper.getMainLooper())
+    private val notifications by lazy { getSystemService(NotificationManager::class.java) }
+    private val jobs = LinkedHashMap<Int, Job>() // main thread only
+
+    override fun onBind(intent: Intent?): IBinder? = null
+
+    override fun onCreate() {
+        super.onCreate()
+        notifications.createNotificationChannel(
+            NotificationChannel(PROGRESS, "Download progress", NotificationManager.IMPORTANCE_LOW)
+        )
+        notifications.createNotificationChannel(
+            NotificationChannel(RESULT, "Finished downloads", NotificationManager.IMPORTANCE_DEFAULT)
+        )
+        worker.execute { workDir().deleteRecursively() } // leftovers from an interrupted run
+    }
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (intent?.action == CANCEL) {
+            jobs[intent.getIntExtra(EXTRA_ID, 0)]?.let { job ->
+                job.cancelled = true
+                Thread { YoutubeDL.destroyProcessById(job.processId) }.start()
+            }
+            if (jobs.isEmpty()) stopSelf()
+            return START_NOT_STICKY
+        }
+        val url = intent?.getStringExtra(EXTRA_URL)
+        if (url == null) {
+            if (jobs.isEmpty()) stopSelf()
+            return START_NOT_STICKY
+        }
+        val job = Job(nextId++, url)
+        jobs[job.id] = job
+        if (jobs.size == 1) {
+            startForeground(FOREGROUND_ID, progress(job, "Starting…", -1), ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
+        }
+        worker.execute { run(job) }
+        return START_NOT_STICKY
+    }
+
+    /** Android 15+ limits how long background downloads may run. */
+    override fun onTimeout(startId: Int, fgsType: Int) {
+        jobs.values.forEach { it.cancelled = true }
+        val ids = jobs.values.map { it.processId }
+        Thread { ids.forEach { YoutubeDL.destroyProcessById(it) } }.start()
+        stopSelf()
+    }
+
+    override fun onDestroy() {
+        worker.shutdown()
+        super.onDestroy()
+    }
+
+    private fun run(job: Job) {
+        val dir = File(workDir(), job.id.toString())
+        try {
+            if (job.cancelled) return
+            show(job, "Getting ready…", -1)
+            YoutubeDL.init(applicationContext)
+            updateEngine(maxAge = TimeUnit.DAYS.toMillis(7))
+            try {
+                download(job, dir)
+            } catch (e: Exception) {
+                // Sites change often; a newer engine is the usual fix.
+                if (job.cancelled || !updateEngine(maxAge = TimeUnit.HOURS.toMillis(1))) throw e
+                dir.deleteRecursively()
+                download(job, dir)
+            }
+            if (job.cancelled) return
+            val files = dir.listFiles().orEmpty().filter { it.isFile && it.extension != "part" }.sortedBy { it.name }
+            check(files.isNotEmpty()) { "No video could be found" }
+            show(job, "Saving to gallery…", -1)
+            val saved = files.map { Gallery.save(this, it) }
+            finished(job, saved)
+        } catch (e: Exception) {
+            if (!job.cancelled) {
+                Log.e(TAG, "Download failed: ${job.url}", e)
+                failed(job, explain(e.message.orEmpty()))
+            }
+        } finally {
+            dir.deleteRecursively()
+            main.post {
+                jobs.remove(job.id)
+                // Keep an error on screen; clear everything else.
+                if (Downloads.status?.jobId != null) Downloads.update(null)
+                if (jobs.isEmpty()) {
+                    stopForeground(STOP_FOREGROUND_REMOVE)
+                    stopSelf()
+                }
+            }
+        }
+    }
+
+    private fun download(job: Job, dir: File) {
+        if (job.cancelled) return
+        dir.mkdirs()
+        show(job, "Finding the video…", -1)
+        val request = YoutubeDLRequest(job.url)
+            // Prefer the best ready-made MP4, which needs no conversion on the phone.
+            .addOption("-f", "best[ext=mp4][protocol^=http]/best")
+            .addOption("-o", "${dir.absolutePath}/%(uploader_id,extractor)s_%(id)s.%(ext)s")
+            .addOption("--no-mtime")
+            .addOption("--restrict-filenames")
+            .addOption("--socket-timeout", "20")
+        var last = -1
+        YoutubeDL.execute(request, job.processId) { percent, _, _ ->
+            val p = percent.toInt()
+            if (p != last && p in 0..100) {
+                last = p
+                show(job, "Saving… $p%", p)
+            }
+        }
+    }
+
+    /** Returns true if a newer engine was installed. Failing to update never blocks a download. */
+    private fun updateEngine(maxAge: Long): Boolean {
+        val prefs = Prefs(this)
+        if (System.currentTimeMillis() - prefs.lastEngineUpdate < maxAge) return false
+        return try {
+            val status = YoutubeDL.updateYoutubeDL(applicationContext)
+            prefs.lastEngineUpdate = System.currentTimeMillis()
+            status == YoutubeDL.UpdateStatus.DONE
+        } catch (e: Exception) {
+            Log.w(TAG, "Engine update failed", e)
+            false
+        }
+    }
+
+    private fun explain(error: String) = when {
+        error.contains("No video", ignoreCase = true) -> "There's no video in this post"
+        listOf("NSFW", "log in", "login", "protected", "authenticat", "cookies").any { error.contains(it, ignoreCase = true) } ->
+            "This post is private or needs an X login"
+        listOf("resolve host", "No address associated", "timed out", "unreachable", "Connection").any { error.contains(it, ignoreCase = true) } ->
+            "Check your internet connection and try again"
+        error.contains("ENOSPC") || error.contains("No space left") -> "Your phone is out of storage"
+        else -> "Something went wrong. Try again later"
+    }
+
+    private fun show(job: Job, text: String, percent: Int) {
+        if (job.cancelled) return
+        notifications.notify(FOREGROUND_ID, progress(job, text, percent))
+        main.post { if (!job.cancelled) Downloads.update(Downloads.Status(text, percent, job.id)) }
+    }
+
+    private fun progress(job: Job, text: String, percent: Int): Notification {
+        val cancel = PendingIntent.getService(this, job.id, cancelIntent(this, job.id), PendingIntent.FLAG_IMMUTABLE)
+        return Notification.Builder(this, PROGRESS)
+            .setSmallIcon(R.drawable.ic_download)
+            .setColor(getColor(R.color.brand))
+            .setContentTitle("clipX")
+            .setContentText(text)
+            .setProgress(100, percent.coerceAtLeast(0), percent < 0)
+            .setOngoing(true)
+            .setOnlyAlertOnce(true)
+            .addAction(Notification.Action.Builder(null, "Cancel", cancel).build())
+            .build()
+    }
+
+    private fun finished(job: Job, saved: List<Uri>) {
+        val view = Intent(Intent.ACTION_VIEW)
+            .setDataAndType(saved.first(), contentResolver.getType(saved.first()) ?: "video/*")
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+        val title = if (saved.size == 1) "Video saved" else "${saved.size} videos saved"
+        result(job, title, "Tap to watch", view)
+    }
+
+    private fun failed(job: Job, reason: String) {
+        main.post { Downloads.update(Downloads.Status(reason)) }
+        result(job, "Couldn't save it", reason, Intent(Intent.ACTION_VIEW, Uri.parse(job.url)))
+    }
+
+    private fun result(job: Job, title: String, text: String, open: Intent) {
+        notifications.notify(
+            "result", job.id,
+            Notification.Builder(this, RESULT)
+                .setSmallIcon(R.drawable.ic_download)
+                .setColor(getColor(R.color.brand))
+                .setContentTitle(title)
+                .setContentText(text)
+                .setAutoCancel(true)
+                .setContentIntent(PendingIntent.getActivity(this, job.id, open, PendingIntent.FLAG_IMMUTABLE))
+                .build()
+        )
+        // Without notification permission, a toast is the only feedback available.
+        if (!notifications.areNotificationsEnabled()) {
+            main.post { Toast.makeText(this, "$title. $text", Toast.LENGTH_LONG).show() }
+        }
+    }
+
+    private fun workDir() = File(cacheDir, "downloads")
+
+    companion object {
+        private const val TAG = "clipX"
+        private const val PROGRESS = "progress"
+        private const val RESULT = "result"
+        private const val FOREGROUND_ID = 1
+        private const val CANCEL = "cancel"
+        private const val EXTRA_URL = "url"
+        private const val EXTRA_ID = "id"
+        private var nextId = (System.currentTimeMillis() / 1000).toInt()
+
+        private fun cancelIntent(context: Context, id: Int) =
+            Intent(context, DownloadService::class.java).setAction(CANCEL).putExtra(EXTRA_ID, id)
+
+        fun cancel(context: Context, id: Int) {
+            context.startService(cancelIntent(context, id))
+        }
+
+        fun start(context: Context, url: String) {
+            Prefs(context).lastLink = url
+            context.startForegroundService(Intent(context, DownloadService::class.java).putExtra(EXTRA_URL, url))
+        }
+    }
+}

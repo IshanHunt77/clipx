@@ -1,0 +1,9 @@
+<resources>
+    <color name="brand">#E5173A</color>
+    <color name="accent">#D9102F</color>
+    <color name="bg">#FFFFFF</color>
+    <color name="surface">#F4F2F2</color>
+    <color name="ink">#141213</color>
+    <color name="ink_soft">#6B6466</color>
+    <color name="ripple">#33FFFFFF</color>
+</resources>

@@ -1,0 +1,5 @@
+<resources>
+    <string name="app_name">clipX</string>
+    <string name="share_label">Save to clipX</string>
+    <string name="tile_label">Save copied video</string>
+</resources>
