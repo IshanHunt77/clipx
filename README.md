@@ -10,4 +10,6 @@
 
 Free · Android 10 or newer
 
+<a href="https://github.com/IshanHunt77/clipx/releases"><img src="https://img.shields.io/github/downloads/IshanHunt77/clipx/total?style=for-the-badge&label=downloads&color=E5173A&labelColor=1C191A" height="36" alt="Total downloads"></a>
+
 </div>
