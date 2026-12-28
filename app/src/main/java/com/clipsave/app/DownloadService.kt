@@ -5,14 +5,17 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.app.Service
+import android.content.ContentUris
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
+import android.graphics.Bitmap
 import android.net.Uri
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
 import android.util.Log
+import android.util.Size
 import android.widget.Toast
 import com.yausername.youtubedl_android.YoutubeDL
 import com.yausername.youtubedl_android.YoutubeDLRequest
@@ -25,6 +28,9 @@ class DownloadService : Service() {
     private class Job(val id: Int, val url: String) {
         @Volatile var cancelled = false
         val processId get() = "job-$id"
+
+        /** "@name’s video", or "your video" when the link doesn't say whose it is. */
+        val what = Links.account(url)?.let { "@$it’s video" } ?: "your video"
     }
 
     private val worker = Executors.newSingleThreadExecutor()
@@ -100,7 +106,7 @@ class DownloadService : Service() {
             val files = dir.listFiles().orEmpty().filter { it.isFile && it.extension != "part" }.sortedBy { it.name }
             check(files.isNotEmpty()) { "No video could be found" }
             show(job, "Saving to gallery…", -1)
-            val saved = files.map { Gallery.save(this, it) }
+            val saved = files.mapNotNull { Gallery.find(this, ContentUris.parseId(Gallery.save(this, it))) }
             finished(job, saved)
         } catch (e: Exception) {
             if (!job.cancelled) {
@@ -177,7 +183,7 @@ class DownloadService : Service() {
         return Notification.Builder(this, PROGRESS)
             .setSmallIcon(R.drawable.ic_download)
             .setColor(getColor(R.color.brand))
-            .setContentTitle("clipX")
+            .setContentTitle("Saving ${job.what}")
             .setContentText(text)
             .setProgress(100, percent.coerceAtLeast(0), percent < 0)
             .setOngoing(true)
@@ -186,31 +192,35 @@ class DownloadService : Service() {
             .build()
     }
 
-    private fun finished(job: Job, saved: List<Uri>) {
-        val view = Intent(Intent.ACTION_VIEW)
-            .setDataAndType(saved.first(), contentResolver.getType(saved.first()) ?: "video/*")
-            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
-        val title = if (saved.size == 1) "Video saved" else "${saved.size} videos saved"
-        result(job, title, "Tap to watch", view)
+    private fun finished(job: Job, saved: List<Clip>) {
+        val first = saved.firstOrNull() ?: throw IllegalStateException("The saved video is missing from the gallery")
+        val title = if (saved.size == 1) "Saved ${first.who}’s video" else "Saved ${saved.size} videos from ${first.who}"
+        val text = if (saved.size == 1) "${first.length} · Tap to watch" else "Tap to see them"
+        val thumbnail = runCatching { contentResolver.loadThumbnail(first.uri, Size(800, 800), null) }.getOrNull()
+        val app = Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+        // One video opens straight in the player, with the app behind it for Back.
+        val open = if (saved.size == 1) arrayOf(app, PlayerActivity.intent(this, first)) else arrayOf(app)
+        result(job, title, text, *open, picture = thumbnail)
     }
 
     private fun failed(job: Job, reason: String) {
         main.post { Downloads.update(Downloads.Status(reason)) }
-        result(job, "Couldn't save it", reason, Intent(Intent.ACTION_VIEW, Uri.parse(job.url)))
+        result(job, "Couldn't save ${job.what}", reason, Intent(Intent.ACTION_VIEW, Uri.parse(job.url)))
     }
 
-    private fun result(job: Job, title: String, text: String, open: Intent) {
-        notifications.notify(
-            "result", job.id,
-            Notification.Builder(this, RESULT)
-                .setSmallIcon(R.drawable.ic_download)
-                .setColor(getColor(R.color.brand))
-                .setContentTitle(title)
-                .setContentText(text)
-                .setAutoCancel(true)
-                .setContentIntent(PendingIntent.getActivity(this, job.id, open, PendingIntent.FLAG_IMMUTABLE))
-                .build()
-        )
+    private fun result(job: Job, title: String, text: String, vararg open: Intent, picture: Bitmap? = null) {
+        val notification = Notification.Builder(this, RESULT)
+            .setSmallIcon(R.drawable.ic_download)
+            .setColor(getColor(R.color.brand))
+            .setContentTitle(title)
+            .setContentText(text)
+            .setAutoCancel(true)
+            .setContentIntent(PendingIntent.getActivities(this, job.id, open, PendingIntent.FLAG_IMMUTABLE))
+        if (picture != null) {
+            notification.setLargeIcon(picture)
+            notification.style = Notification.BigPictureStyle().bigPicture(picture).bigLargeIcon(null as Bitmap?)
+        }
+        notifications.notify("result", job.id, notification.build())
         // Without notification permission, a toast is the only feedback available.
         if (!notifications.areNotificationsEnabled()) {
             main.post { Toast.makeText(this, "$title. $text", Toast.LENGTH_LONG).show() }

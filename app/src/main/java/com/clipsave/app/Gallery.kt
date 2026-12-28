@@ -6,12 +6,15 @@ import android.content.Context
 import android.net.Uri
 import android.os.Environment
 import android.provider.MediaStore
+import android.text.format.DateUtils
 import android.webkit.MimeTypeMap
 import java.io.File
 import java.io.IOException
 
 data class Clip(val id: Long, val name: String, val durationMs: Long) {
     val uri: Uri get() = ContentUris.withAppendedId(Gallery.videos, id)
+
+    val length: String get() = DateUtils.formatElapsedTime(durationMs / 1000)
 
     /** Files are named account_videoId.mp4. */
     val who: String get() = "@" + name.substringBeforeLast('_')
@@ -23,12 +26,18 @@ object Gallery {
     private val oldFolder = "${Environment.DIRECTORY_MOVIES}/ClipSave/" // used before the rename
 
     /** Videos this app saved, newest first. Android hides other apps' files without extra permission. */
-    fun recent(context: Context): List<Clip> {
+    fun recent(context: Context): List<Clip> =
+        query(context, "${MediaStore.Video.Media.RELATIVE_PATH} IN (?, ?)", arrayOf(folder, oldFolder))
+
+    fun find(context: Context, id: Long): Clip? =
+        query(context, "${MediaStore.Video.Media._ID} = ?", arrayOf(id.toString())).firstOrNull()
+
+    private fun query(context: Context, where: String, args: Array<String>): List<Clip> {
         val columns = arrayOf(
             MediaStore.Video.Media._ID, MediaStore.Video.Media.DISPLAY_NAME, MediaStore.Video.Media.DURATION
         )
         return context.contentResolver.query(
-            videos, columns, "${MediaStore.Video.Media.RELATIVE_PATH} IN (?, ?)", arrayOf(folder, oldFolder),
+            videos, columns, where, args,
             "${MediaStore.Video.Media.DATE_ADDED} DESC, ${MediaStore.Video.Media._ID} DESC"
         )?.use { c ->
             buildList { while (c.moveToNext()) add(Clip(c.getLong(0), c.getString(1).orEmpty(), c.getLong(2))) }

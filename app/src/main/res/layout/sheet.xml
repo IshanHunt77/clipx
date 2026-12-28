@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/sheet_root"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:background="@drawable/sheet"
@@ -7,15 +8,17 @@
     android:padding="24dp">
 
     <TextView
+        android:id="@+id/sheet_title"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:ellipsize="end"
         android:fontFamily="sans-serif-black"
-        android:text="Save this video?"
+        android:maxLines="2"
         android:textColor="@color/ink"
         android:textSize="26sp" />
 
     <TextView
-        android:id="@+id/from"
+        android:id="@+id/sheet_text"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="4dp"
@@ -28,20 +31,18 @@
         android:layout_marginTop="24dp">
 
         <Button
-            android:id="@+id/no"
+            android:id="@+id/sheet_quiet"
             style="@style/QuietButton"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_marginEnd="12dp"
-            android:layout_weight="1"
-            android:text="Nah" />
+            android:layout_weight="1" />
 
         <Button
-            android:id="@+id/yes"
+            android:id="@+id/sheet_primary"
             style="@style/PrimaryButton"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:layout_weight="2"
-            android:text="Yes, save it" />
+            android:layout_weight="2" />
     </LinearLayout>
 </LinearLayout>

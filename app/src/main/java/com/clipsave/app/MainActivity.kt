@@ -2,11 +2,7 @@ package com.clipsave.app
 
 import android.Manifest
 import android.app.Activity
-import android.app.AlertDialog
-import android.content.ActivityNotFoundException
-import android.content.ClipData
 import android.content.ClipboardManager
-import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
@@ -17,7 +13,6 @@ import android.view.WindowInsets
 import android.view.inputmethod.InputMethodManager
 import android.widget.Button
 import android.widget.EditText
-import android.widget.PopupMenu
 import android.widget.ProgressBar
 import android.widget.Switch
 import android.widget.TextView
@@ -56,7 +51,7 @@ class MainActivity : Activity() {
             setOnCheckedChangeListener { _, on -> Prefs(this@MainActivity).askFirst = on }
         }
 
-        adapter = ClipAdapter(header, ::open, ::showMenu)
+        adapter = ClipAdapter(header, { startActivity(PlayerActivity.intent(this, it)) }, ::showMenu)
         list.adapter = adapter
         list.itemAnimator = null
 
@@ -154,43 +149,14 @@ class MainActivity : Activity() {
         header.findViewById<View>(R.id.empty).visibility = if (clips.isEmpty()) View.VISIBLE else View.GONE
     }
 
-    private fun open(clip: Clip) {
-        val view = Intent(Intent.ACTION_VIEW).setDataAndType(clip.uri, "video/*")
-            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-        try {
-            startActivity(view)
-        } catch (e: ActivityNotFoundException) {
-            Toast.makeText(this, "No video player found", Toast.LENGTH_SHORT).show()
-        }
-    }
-
-    private fun showMenu(clip: Clip, anchor: View) {
-        PopupMenu(this, anchor).apply {
-            menu.add("Share").setOnMenuItemClickListener { share(clip); true }
-            menu.add("Delete").setOnMenuItemClickListener { confirmDelete(clip); true }
-            show()
-        }
-    }
-
-    private fun share(clip: Clip) {
-        val send = Intent(Intent.ACTION_SEND).setType("video/*").putExtra(Intent.EXTRA_STREAM, clip.uri)
-            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-        send.clipData = ClipData.newRawUri(null, clip.uri)
-        startActivity(Intent.createChooser(send, null))
-    }
-
-    private fun confirmDelete(clip: Clip) {
-        AlertDialog.Builder(this)
-            .setTitle("Delete this video?")
-            .setMessage("It'll be gone from your gallery too.")
-            .setPositiveButton("Delete") { _, _ ->
-                val deleted = runCatching { contentResolver.delete(clip.uri, null, null) }.isSuccess
-                if (!deleted) Toast.makeText(this, "Couldn't delete it", Toast.LENGTH_SHORT).show()
-                refresh()
-            }
-            .setNegativeButton("Keep", null)
-            .show()
-    }
+    private fun showMenu(clip: Clip) = showSheet(
+        title = clip.who,
+        text = "Saved video, ${clip.length}",
+        quiet = "Delete",
+        primary = "Share",
+        onQuiet = { confirmDelete(clip, ::refresh) },
+        onPrimary = { share(clip) },
+    )
 }
 
 fun Activity.clipboardLink(): String? {

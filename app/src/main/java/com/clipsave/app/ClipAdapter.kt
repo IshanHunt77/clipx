@@ -3,7 +3,6 @@ package com.clipsave.app
 import android.graphics.Bitmap
 import android.os.Handler
 import android.os.Looper
-import android.text.format.DateUtils
 import android.util.LruCache
 import android.util.Size
 import android.view.LayoutInflater
@@ -18,7 +17,7 @@ import java.util.concurrent.Executors
 class ClipAdapter(
     private val header: View,
     private val onOpen: (Clip) -> Unit,
-    private val onMore: (Clip, View) -> Unit,
+    private val onMore: (Clip) -> Unit,
 ) : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
     private class Header(view: View) : RecyclerView.ViewHolder(view)
     private class Item(view: View) : RecyclerView.ViewHolder(view) {
@@ -55,11 +54,11 @@ class ClipAdapter(
         if (holder !is Item) return
         val clip = clips[position - 1]
         holder.who.text = clip.who
-        holder.length.text = DateUtils.formatElapsedTime(clip.durationMs / 1000)
+        holder.length.text = clip.length
         holder.itemView.contentDescription = "Play video from ${clip.who}"
         holder.itemView.setOnClickListener { onOpen(clip) }
-        holder.itemView.setOnLongClickListener { onMore(clip, holder.more); true }
-        holder.more.setOnClickListener { onMore(clip, it) }
+        holder.itemView.setOnLongClickListener { onMore(clip); true }
+        holder.more.setOnClickListener { onMore(clip) }
 
         holder.thumb.tag = clip.id
         holder.thumb.setImageBitmap(thumbs[clip.id])
