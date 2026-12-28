@@ -44,11 +44,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          out=app/build/outputs/apk/release
-          mkdir dist
-          cp $out/app-arm64-v8a-release.apk dist/clipX.apk
-          cp $out/app-armeabi-v7a-release.apk dist/clipX-older-phones.apk
+          cp app/build/outputs/apk/release/app-release.apk clipX.apk
           signer=$(ls -d "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
-          for apk in dist/*.apk; do "$signer" verify "$apk"; done
-          gh release create "v$CLIPX_VERSION_NAME" dist/*.apk --target "$GITHUB_SHA" \
+          "$signer" verify clipX.apk
+          gh release create "v$CLIPX_VERSION_NAME" clipX.apk --target "$GITHUB_SHA" \
             --title "clipX $CLIPX_VERSION_NAME" --generate-notes --latest

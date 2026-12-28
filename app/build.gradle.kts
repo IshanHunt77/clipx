@@ -13,6 +13,8 @@ android {
         targetSdk = 36
         versionCode = System.getenv("CLIPX_VERSION_CODE")?.toInt() ?: 1
         versionName = System.getenv("CLIPX_VERSION_NAME") ?: "dev"
+        // One APK for every phone: 64-bit and older 32-bit.
+        ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
     }
     // The signing key lives outside the repo; CI gets it from GitHub secrets.
     val keystore = System.getenv("CLIPX_KEYSTORE")
@@ -33,15 +35,6 @@ android {
     }
     kotlinOptions { jvmTarget = "17" }
 
-    // One APK per CPU type: the bundled download engine is large.
-    splits {
-        abi {
-            isEnable = true
-            reset()
-            include("arm64-v8a", "armeabi-v7a", "x86_64")
-            isUniversalApk = false
-        }
-    }
     // The engine runs its bundled binaries from disk, so they must be extracted on install.
     packaging { jniLibs.useLegacyPackaging = true }
 }

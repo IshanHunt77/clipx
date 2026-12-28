@@ -5,7 +5,6 @@
   "buildCommand": "",
   "outputDirectory": "site",
   "redirects": [
-    { "source": "/download", "destination": "https://github.com/IshanHunt77/clipx/releases/latest/download/clipX.apk", "permanent": false },
-    { "source": "/download/older", "destination": "https://github.com/IshanHunt77/clipx/releases/latest/download/clipX-older-phones.apk", "permanent": false }
+    { "source": "/download", "destination": "https://github.com/IshanHunt77/clipx/releases/latest/download/clipX.apk", "permanent": false }
   ]
 }
