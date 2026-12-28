@@ -8,6 +8,15 @@ A small Android app that saves videos from X to your gallery. Tap **Share** on a
 
 Needs Android 10 or newer. Works with public posts only.
 
+## Download
+
+Get the APK from the [latest release](https://github.com/IshanHunt77/clipx/releases/latest):
+
+- **`clipX.apk`**: for most phones
+- **`clipX-older-phones.apk`**: for older 32-bit phones
+
+Open the file on your phone and allow the install when Android asks. To update, install the newer APK over the top. Every version is listed under [Releases](https://github.com/IshanHunt77/clipx/releases).
+
 ## How releases work
 
 | Push to `main` that changes | What happens |
