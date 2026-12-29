@@ -18,6 +18,9 @@ data class Clip(val id: Long, val name: String, val durationMs: Long) {
 
     /** Files are named account_videoId.mp4. */
     val who: String get() = "@" + name.substringBeforeLast('_')
+
+    /** "X" or "Instagram". */
+    val site: String get() = Links.siteOfFile(name)
 }
 
 object Gallery {

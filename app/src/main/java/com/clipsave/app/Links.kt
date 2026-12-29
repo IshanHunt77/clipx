@@ -19,4 +19,8 @@ object Links {
 
     /** The site a link is from, as people call it. */
     fun site(link: String): String = if (link.contains("instagram.com/", ignoreCase = true)) "Instagram" else "X"
+
+    /** The site a saved file came from: X video ids are all digits, Instagram's aren't. */
+    fun siteOfFile(name: String): String = if (xFile.containsMatchIn(name)) "X" else "Instagram"
+    private val xFile = Regex("""_\d+(?: \(\d+\))?\.\w+$""")
 }

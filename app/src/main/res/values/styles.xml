@@ -39,6 +39,18 @@
         <item name="android:stateListAnimator">@null</item>
         <item name="android:minHeight">56dp</item>
     </style>
+    <style name="Tab">
+        <item name="android:background">@drawable/tab</item>
+        <item name="android:button">@null</item>
+        <item name="android:gravity">center</item>
+        <item name="android:minWidth">56dp</item>
+        <item name="android:minHeight">48dp</item>
+        <item name="android:paddingStart">18dp</item>
+        <item name="android:paddingEnd">18dp</item>
+        <item name="android:textColor">@color/tab_text</item>
+        <item name="android:textSize">15sp</item>
+        <item name="android:textStyle">bold</item>
+    </style>
     <style name="QuietButton" parent="PrimaryButton">
         <item name="android:background">@drawable/btn_quiet</item>
         <item name="android:textColor">@color/ink</item>

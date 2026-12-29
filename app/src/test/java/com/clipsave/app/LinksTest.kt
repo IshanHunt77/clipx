@@ -36,6 +36,13 @@ class LinksTest {
         assertEquals("X", Links.site("https://x.com/a/status/9"))
     }
 
+    @Test fun namesTheSiteOfSavedFiles() {
+        assertEquals("X", Links.siteOfFile("SpaceX_1732820284301058052.mp4"))
+        assertEquals("X", Links.siteOfFile("a_b_1732820284301058052 (12).mp4"))
+        assertEquals("Instagram", Links.siteOfFile("some.one_CDUMkliABpa.mp4"))
+        assertEquals("Instagram", Links.siteOfFile("some_one_C-1-2345678 (1).mp4"))
+    }
+
     @Test fun namesTheAccount() {
         assertEquals("some.one", Links.account("https://www.instagram.com/some.one/reel/Ab1"))
         assertNull(Links.account("https://www.instagram.com/reel/Ab1"))

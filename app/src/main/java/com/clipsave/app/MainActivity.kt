@@ -14,6 +14,7 @@ import android.view.inputmethod.InputMethodManager
 import android.widget.Button
 import android.widget.EditText
 import android.widget.ProgressBar
+import android.widget.RadioGroup
 import android.widget.Switch
 import android.widget.TextView
 import android.widget.Toast
@@ -24,7 +25,10 @@ class MainActivity : Activity() {
     private lateinit var header: View
     private lateinit var link: EditText
     private lateinit var adapter: ClipAdapter
+    private lateinit var tabs: RadioGroup
     private var lastClip: String? = null
+    private var clips = emptyList<Clip>()
+    private var newestId = 0L
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -44,6 +48,12 @@ class MainActivity : Activity() {
         header.findViewById<TextView>(R.id.title).text = SpannableString(getString(R.string.app_name)).apply {
             setSpan(ForegroundColorSpan(getColor(R.color.accent)), length - 1, length, 0)
         }
+        tabs = header.findViewById(R.id.tabs)
+        savedInstanceState?.let {
+            newestId = it.getLong("newestId")
+            tabs.check(it.getInt("tab"))
+        }
+        tabs.setOnCheckedChangeListener { _, _ -> showClips() }
         header.findViewById<Button>(R.id.download).setOnClickListener { save() }
         link.setOnEditorActionListener { _, _, _ -> save(); true }
         header.findViewById<Switch>(R.id.ask).apply {
@@ -105,6 +115,8 @@ class MainActivity : Activity() {
         super.onSaveInstanceState(outState)
         outState.putString("lastClip", lastClip)
         outState.putString("link", link.text.toString())
+        outState.putLong("newestId", newestId)
+        outState.putInt("tab", tabs.checkedRadioButtonId)
     }
 
     private fun save() {
@@ -144,9 +156,23 @@ class MainActivity : Activity() {
     }
 
     private fun refresh() {
-        val clips = Gallery.recent(this)
-        adapter.submit(clips)
-        header.findViewById<View>(R.id.empty).visibility = if (clips.isEmpty()) View.VISIBLE else View.GONE
+        clips = Gallery.recent(this)
+        // A newly saved video brings its own tab forward; deleting one leaves the tab alone.
+        clips.firstOrNull()?.takeIf { it.id > newestId }?.let {
+            newestId = it.id
+            tabs.check(if (it.site == "Instagram") R.id.tab_instagram else R.id.tab_x)
+        }
+        showClips()
+    }
+
+    private fun showClips() {
+        val site = if (tabs.checkedRadioButtonId == R.id.tab_instagram) "Instagram" else "X"
+        val shown = clips.filter { it.site == site }
+        adapter.submit(shown)
+        header.findViewById<TextView>(R.id.empty).apply {
+            text = "Nothing here yet. On $site, tap Share on a video and pick “Save to clipX”."
+            visibility = if (shown.isEmpty()) View.VISIBLE else View.GONE
+        }
     }
 
     private fun showMenu(clip: Clip) = showSheet(

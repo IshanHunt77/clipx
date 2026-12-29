@@ -1,0 +1,19 @@
+<!-- The inset keeps the touch area 48dp tall around a slimmer pill. -->
+<inset xmlns:android="http://schemas.android.com/apk/res/android"
+    android:insetTop="6dp"
+    android:insetBottom="6dp">
+    <selector>
+        <item android:state_checked="true">
+            <shape>
+                <solid android:color="@color/brand" />
+                <corners android:radius="18dp" />
+            </shape>
+        </item>
+        <item>
+            <shape>
+                <solid android:color="@color/surface" />
+                <corners android:radius="18dp" />
+            </shape>
+        </item>
+    </selector>
+</inset>
