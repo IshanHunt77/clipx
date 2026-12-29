@@ -4,7 +4,7 @@
 
 # clipX
 
-### Save X videos to your gallery
+### Save X videos and Instagram reels to your gallery
 
 <a href="https://github.com/IshanHunt77/clipx/releases/latest/download/clipX.apk"><img src="site/download.svg" width="460" alt="Download clipX for Android"></a>
 

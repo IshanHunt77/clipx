@@ -21,7 +21,7 @@
         android:layout_height="wrap_content"
         android:layout_marginTop="24dp"
         android:background="@drawable/card"
-        android:hint="Paste an X link"
+        android:hint="Paste an X or Instagram link"
         android:imeOptions="flagNoExtractUi|actionGo"
         android:importantForAutofill="no"
         android:inputType="textUri"
@@ -111,7 +111,7 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:lineSpacingMultiplier="1.2"
-        android:text="Nothing here yet. On X, tap Share on a video and pick “Save to clipX”."
+        android:text="Nothing here yet. On X or Instagram, tap Share on a video and pick “Save to clipX”."
         android:textColor="@color/ink_soft"
         android:textSize="16sp"
         android:visibility="gone" />

@@ -30,8 +30,8 @@ class DownloadService : Service() {
         @Volatile var cancelled = false
         val processId get() = "job-$id"
 
-        /** "@name’s video", or "your video" when the link doesn't say whose it is. */
-        val what = Links.account(url)?.let { "@$it’s video" } ?: "your video"
+        /** "@name’s video", or "your Instagram video" when the link doesn't say whose it is. */
+        val what = Links.account(url)?.let { "@$it’s video" } ?: "your ${Links.site(url)} video"
     }
 
     private val worker = Executors.newSingleThreadExecutor()
@@ -141,7 +141,10 @@ class DownloadService : Service() {
         val request = YoutubeDLRequest(job.url)
             // Prefer the best ready-made MP4, which needs no conversion on the phone.
             .addOption("-f", "best[ext=mp4][protocol^=http]/best")
-            .addOption("-o", "${dir.absolutePath}/%(uploader_id,extractor)s_%(id)s.%(ext)s")
+            // Instagram puts the account name in "channel"; X has no channel and puts it in "uploader_id".
+            .addOption("-o", "${dir.absolutePath}/%(channel,uploader_id,extractor)s_%(id)s.%(ext)s")
+            // Clip.who splits the file name at the last "_", which Instagram ids can contain.
+            .addCommands(listOf("--replace-in-metadata", "id", "_", "-"))
             .addOption("--no-mtime")
             .addOption("--restrict-filenames")
             .addOption("--socket-timeout", "20")
@@ -172,7 +175,7 @@ class DownloadService : Service() {
     private fun explain(error: String) = when {
         error.contains("No video", ignoreCase = true) -> "There's no video in this post"
         listOf("NSFW", "log in", "login", "protected", "authenticat", "cookies").any { error.contains(it, ignoreCase = true) } ->
-            "This post is private or needs an X login"
+            "This post is private or needs a login"
         listOf("resolve host", "No address associated", "timed out", "unreachable", "Connection").any { error.contains(it, ignoreCase = true) } ->
             "Check your internet connection and try again"
         error.contains("ENOSPC") || error.contains("No space left") -> "Your phone is out of storage"

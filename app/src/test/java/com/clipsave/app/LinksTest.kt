@@ -21,7 +21,25 @@ class LinksTest {
         assertNull(Links.find("https://example.com/x.com/a/status/1"))
     }
 
+    @Test fun findsReels() {
+        assertEquals("https://www.instagram.com/reel/C_a-9/", Links.find("https://www.instagram.com/reel/C_a-9/?igsh=abc==") + "/")
+        assertEquals("https://instagram.com/reels/Ab1", Links.find("Watch https://instagram.com/reels/Ab1/ now"))
+        assertEquals("https://www.instagram.com/p/Ab1", Links.find("https://www.instagram.com/p/Ab1/"))
+        assertEquals("https://www.instagram.com/some.one/reel/Ab1", Links.find("https://www.instagram.com/some.one/reel/Ab1/"))
+        assertNull(Links.find("https://www.instagram.com/some.one/"))
+        assertNull(Links.find("https://www.instagram.com/reels/audio/123/"))
+        assertNull(Links.find("https://notinstagram.com/reel/Ab1/"))
+    }
+
+    @Test fun namesTheSite() {
+        assertEquals("Instagram", Links.site("https://www.instagram.com/reel/Ab1"))
+        assertEquals("X", Links.site("https://x.com/a/status/9"))
+    }
+
     @Test fun namesTheAccount() {
+        assertEquals("some.one", Links.account("https://www.instagram.com/some.one/reel/Ab1"))
+        assertNull(Links.account("https://www.instagram.com/reel/Ab1"))
+        assertNull(Links.account("https://www.instagram.com/p/Ab1"))
         assertEquals("a_b", Links.account("https://x.com/a_b/status/9"))
         assertNull(Links.account("https://x.com/i/status/9"))
         assertNull(Links.account("https://x.com/i/web/status/9"))

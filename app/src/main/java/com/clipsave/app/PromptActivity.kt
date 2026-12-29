@@ -15,7 +15,7 @@ class PromptActivity : Activity() {
         super.onCreate(savedInstanceState)
         if (intent.action == Intent.ACTION_SEND) {
             handled = true
-            handle(Links.find(intent.getCharSequenceExtra(Intent.EXTRA_TEXT)), "No X post link in what you shared")
+            handle(Links.find(intent.getCharSequenceExtra(Intent.EXTRA_TEXT)), "No X or Instagram video link in what you shared")
         }
     }
 
@@ -23,7 +23,7 @@ class PromptActivity : Activity() {
         super.onWindowFocusChanged(hasFocus)
         if (hasFocus && !handled) {
             handled = true
-            handle(clipboardLink(), "Copy a link to an X post first")
+            handle(clipboardLink(), "Copy a link to an X post or a reel first")
         }
     }
 
@@ -41,7 +41,7 @@ class PromptActivity : Activity() {
 
     private fun ask(link: String) = showSheet(
         title = "Save this video?",
-        text = Links.account(link)?.let { "From @$it" } ?: "From X",
+        text = Links.account(link)?.let { "From @$it" } ?: "From ${Links.site(link)}",
         quiet = "Nah",
         primary = "Yes, save it",
         onQuiet = ::finish,

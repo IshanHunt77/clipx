@@ -110,7 +110,7 @@ class MainActivity : Activity() {
     private fun save() {
         val url = Links.find(link.text)
         if (url == null) {
-            Toast.makeText(this, "That isn't a link to an X post", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, "That isn't a link to an X post or a reel", Toast.LENGTH_SHORT).show()
             return
         }
         DownloadService.start(this, url)
