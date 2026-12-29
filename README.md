@@ -16,8 +16,8 @@ Free · Android 10 or newer
 
 **Share** → **Save to clipX** → **Yes, save it**
 
-<a href="demo/clipx-ad-instagram.mp4"><img src="demo/how-to-use.gif" width="640" alt="On a reel, tap Share, tap Share again, pick Save to clipX, then tap Yes, save it. The video plays in clipX."></a>
+<a href="demo/how-to-use.mp4"><img src="demo/how-to-use.gif" width="640" alt="On a reel, tap Share, tap Share again, pick Save to clipX, then tap Yes, save it. The video plays in clipX."></a>
 
-Works the same on X and Instagram · [Watch with sound](demo/clipx-ad-instagram.mp4)
+Works the same on X and Instagram · [Watch with sound](demo/how-to-use.mp4)
 
 </div>
